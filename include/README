@@ -1,0 +1,2 @@
+Devpac 3 include stand-ins. Each wraps the NDK LVO file and adds the CALLxxx
+and xxxNAME macros Devpac's includes provided. Searched before the NDK.

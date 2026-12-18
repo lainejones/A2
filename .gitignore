@@ -1,0 +1,6 @@
+out/
+*.rom
+*.ROM
+
+roms/
+test/klaus/

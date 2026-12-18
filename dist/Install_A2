@@ -1,0 +1,276 @@
+; -------------------------------------------------------------------------
+; A2 - Installer script
+;
+; Copies A2 into a drawer of your choice, finds the Apple ROM images under
+; the names other emulators use, and sets the Apple model and options A2
+; starts with. Run it again to update (settings, ROMs and disks are kept)
+; or to remove A2.
+; -------------------------------------------------------------------------
+(set @app-name "A2")
+(set #version "@VERSION@")
+(complete 0)
+
+(if (not (exists "A2"))
+    (abort "Can't find the A2 files next to this script.\n\n"
+           "Run the installer from the drawer it came in."))
+
+(set #cpu (database "cpu"))
+(if (or (= #cpu "68000") (= #cpu "68010"))
+    (abort "A2 needs a 68020 processor or better.\n\n"
+           "This Amiga has a " #cpu "."))
+
+; Novice mode would install without a single question: always ask.
+(if (= @user-level 0) (user 1))
+
+(message "A2 " #version " - an Apple II emulator\n\n"
+         "A2 emulates the Apple ][+, the Apple //e and the enhanced //e on an "
+         "Amiga with a 68020 or better and AmigaOS 2.04 or later.\n\n"
+         "You need ROM images of the Apple. They are Apple's code and do not "
+         "come with A2; the installer can copy them from a drawer of yours.")
+
+(set #src (expandpath ""))
+
+; -------------------------------------------------------------------------
+; Where
+; -------------------------------------------------------------------------
+(set #where
+    (askdir (prompt "Where should the A2 drawer go?")
+            (help "A drawer called A2 is made here (or updated, if it is already "
+                  "there). It holds the program, the ROM images and a drawer "
+                  "Disks for your disk images.\n\n"
+                  "To update or remove A2, choose the place that holds its "
+                  "drawer.")
+            (default (if (exists "Work:" (noreq)) "Work:" "SYS:"))))
+(set #target (tackon #where "A2"))
+(set #update (exists (tackon #target "A2") (noreq)))
+
+(if (= (expandpath #target) #src)
+    (abort "The place you chose holds the drawer you are installing from:\n\n"
+           #target "\n\n"
+           "Nothing was changed. Start the installer again and choose another "
+           "place, or move the unpacked drawer somewhere else first (to RAM:, "
+           "for example)."))
+
+; -------------------------------------------------------------------------
+; Remove
+; -------------------------------------------------------------------------
+(if #update
+    (if (= 1 (askchoice
+                (prompt "A2 is already installed in\n" #target "\n\n"
+                        "What do you want to do?")
+                (help "Update replaces the program and its documents. Your "
+                      "settings, ROM images and disks are kept.\n\n"
+                      "Remove deletes the program, its documents and its saved "
+                      "settings. ROM images, the drawer Disks and anything else "
+                      "of yours stay.")
+                (choices "Update A2" "Remove A2")
+                (default 0)))
+        (
+            (foreach #target "(A2|A2.info|README|README.info|LICENSE|LICENSE-Apple2000.txt)"
+                (delete (tackon #target @each-name) (optional "nofail" "force")))
+            (delete (tackon #target "docs/Apple2000.doc") (optional "nofail" "force"))
+            (delete (tackon #target "docs") (optional "nofail" "force"))
+            (run "C:Delete >NIL: ENV:A2.#? ENVARC:A2.#? QUIET FORCE" (safe))
+            (complete 100)
+            (message "A2 was removed from " #target ".\n\n"
+                     "Your ROM images and disks are still there.")
+            (exit (quiet))
+        )))
+(complete 10)
+
+; -------------------------------------------------------------------------
+; The files
+; -------------------------------------------------------------------------
+(if (not (exists #target (noreq)))
+    (if (exists (cat #src ".info") (noreq))
+        (
+            (makedir #target)
+            (copyfiles (source (cat #src ".info")) (dest #where)
+                       (newname "A2.info") (nogauge))
+        )
+        (makedir #target (infos))))
+
+(copyfiles (prompt "Copying A2") (help @copyfiles-help)
+           (source "A2") (dest #target))
+; the program's icon holds the user's tooltypes: an update keeps it
+(if (not (exists (tackon #target "A2.info") (noreq)))
+    (copyfiles (source "A2.info") (dest #target) (nogauge)))
+(run (cat "C:Protect >NIL: \"" (tackon #target "A2") "\" +rwed"))
+(foreach "" "(README|README.info|LICENSE|LICENSE-Apple2000.txt)"
+    (copyfiles (source @each-name) (dest #target) (nogauge)))
+(makedir (tackon #target "docs"))
+(copyfiles (source "docs/Apple2000.doc") (dest (tackon #target "docs")) (nogauge))
+(if (not (exists (tackon #target "Disks") (noreq)))
+    (makedir (tackon #target "Disks") (infos)))
+(complete 40)
+
+; -------------------------------------------------------------------------
+; The Apple ROM images
+; -------------------------------------------------------------------------
+; P_TRY: copy #rname to #rto if it has #rsize bytes and #rto is not there yet
+(procedure P_TRY
+    (if (not (exists (tackon #target #rto) (noreq)))
+        (if (exists (tackon #romdir #rname) (noreq))
+            (if (= #rsize (getsize (tackon #romdir #rname)))
+                (copyfiles (source (tackon #romdir #rname)) (dest #target)
+                           (newname #rto) (nogauge))))))
+
+; P_JOIN: the same from single chip dumps: #rchips = their numbers, eight
+; characters each, in address order ("341-0011341-0012..."). A dump's name only
+; has to start with the number. Fewer or more files than chips give the wrong
+; size and are not used.
+(procedure P_JOIN
+    (if (not (exists (tackon #target #rto) (noreq)))
+        (
+            (set #files "" #i 0)
+            (while (< #i (strlen #rchips))
+                (
+                    (set #files (cat #files " \""
+                        (tackon #romdir (cat (substr #rchips #i 8) "#?")) "\""))
+                    (set #i (+ #i 8))
+                ))
+            (if (exists "T:A2rom" (noreq)) (delete "T:A2rom"))
+            (if (= 0 (run (cat "C:Join >NIL:" #files " AS T:A2rom") (safe)))
+                (if (exists "T:A2rom" (noreq))
+                    (if (= #rsize (getsize "T:A2rom"))
+                        (copyfiles (source "T:A2rom") (dest #target)
+                                   (newname #rto) (nogauge)))))
+            (if (exists "T:A2rom" (noreq)) (delete "T:A2rom"))
+        )))
+
+(procedure P_HAVE
+    (
+        (set #hasP (exists (tackon #target "_Apple.Rom") (noreq)))
+        (set #hasE (exists (tackon #target "_AppleIIe.Rom") (noreq)))
+        (set #hasC (exists (tackon #target "_AppleIIeEnh.Rom") (noreq)))
+        (set #has16 (exists (tackon #target "_Disk16.Rom") (noreq)))
+        (set #list (cat
+            (if #hasP  "  Apple ][+: yes\n"          "  Apple ][+: no\n")
+            (if #hasE  "  Apple //e: yes\n"          "  Apple //e: no\n")
+            (if #hasC  "  Enhanced //e: yes\n"       "  Enhanced //e: no\n")
+            (if #has16 "  Disk II boot PROM: yes\n"  "  Disk II boot PROM: no (optional)\n")))
+    ))
+(P_HAVE)
+
+(set #romdir #where)
+(set #more 1)
+(while #more
+    (
+        (set #more
+            (= 0 (askchoice
+                (prompt "Apple ROM images in the A2 drawer:\n\n" #list "\n"
+                        "A2 needs the one for each Apple you want to use.")
+                (help "Choose the drawer that holds your ROM images. The installer "
+                      "looks for A2's own names, for AppleWin's (Apple2_Plus.rom, "
+                      "Apple2e.rom, Apple2e_Enhanced.rom, DISK2.rom, "
+                      "DISK2-13sector.rom) and for chip dumps whose names start "
+                      "with the chip number (341-0011, 342-0135 and so on). Files "
+                      "of the wrong size are left out.\n\n"
+                      "Nothing is downloaded, and your files are only copied. "
+                      "The README has the full table. You can also copy the "
+                      "files into the A2 drawer yourself later.")
+                (choices "Copy ROM images from a drawer"
+                         "Go on with these")
+                (default (if (or #hasP #hasE #hasC) 1 0)))))
+        (if #more
+            (
+                (set #romdir (askdir (prompt "Which drawer holds the Apple ROM images?")
+                                     (help @askdir-help)
+                                     (default #romdir)))
+                (set #rto "_Apple.Rom" #rsize 12288)
+                (set #rname "_Apple.Rom") (P_TRY)
+                (set #rname "Apple2_Plus.rom") (P_TRY)
+                (set #rchips "341-0011341-0012341-0013341-0014341-0015341-0020") (P_JOIN)
+                (set #rto "_AppleIIe.Rom" #rsize 16384)
+                (set #rname "_AppleIIe.Rom") (P_TRY)
+                (set #rname "Apple2e.rom") (P_TRY)
+                (set #rchips "342-0135342-0134") (P_JOIN)
+                (set #rto "_AppleIIeEnh.Rom")
+                (set #rname "_AppleIIeEnh.Rom") (P_TRY)
+                (set #rname "Apple2e_Enhanced.rom") (P_TRY)
+                (set #rchips "342-0349") (P_JOIN)
+                (set #rchips "342-0304342-0303") (P_JOIN)
+                (set #rto "_AppleIIeVideo.Rom" #rsize 4096)
+                (set #rname "_AppleIIeVideo.Rom") (P_TRY)
+                (set #rchips "342-0265") (P_JOIN)
+                (set #rto "_Disk16.Rom" #rsize 256)
+                (set #rname "_Disk16.Rom") (P_TRY)
+                (set #rname "DISK2.rom") (P_TRY)
+                (set #rchips "341-0027") (P_JOIN)
+                (set #rto "_Disk13.Rom")
+                (set #rname "_Disk13.Rom") (P_TRY)
+                (set #rname "DISK2-13sector.rom") (P_TRY)
+                (set #rchips "341-0009") (P_JOIN)
+                (P_HAVE)
+            ))
+    ))
+(complete 70)
+
+; -------------------------------------------------------------------------
+; Settings (the same ones A2's settings window saves)
+; -------------------------------------------------------------------------
+; P_VAR: ENV: and ENVARC: variable #vname = #vval
+(procedure P_VAR
+    (
+        (run (cat "Echo >ENVARC:A2." #vname " " #vval " NOLINE"))
+        (run (cat "Echo >ENV:A2." #vname " " #vval " NOLINE"))
+    ))
+
+(set #setup 1)
+(if (exists "ENVARC:A2.Machine" (noreq))
+    (set #setup
+        (not (askbool (prompt "A2 has saved settings from before.\n\n"
+                              "Keep them?")
+                      (help "With \"Keep\" nothing is changed. With \"Choose new\" the "
+                            "installer asks for the Apple model and options again.")
+                      (choices "Keep" "Choose new")
+                      (default 1)))))
+
+(if #setup
+    (
+        (set #mach
+            (askchoice
+                (prompt "Which Apple should A2 start as?")
+                (help "Apple ][+: the widest choice of older games.\n\n"
+                      "Enhanced //e: 128K, 80 columns, double hi-res and the "
+                      "65C02. Most programs from 1985 on want this one.\n\n"
+                      "Apple //e: the same without the 65C02, for the few programs "
+                      "that need the first model.\n\n"
+                      "Each needs its ROM image. You can change this in A2's "
+                      "settings window whenever you start it.")
+                (choices (cat "Apple ][+" (if #hasP "" " (no ROM yet)"))
+                         (cat "Apple //e" (if #hasE "" " (no ROM yet)"))
+                         (cat "Enhanced //e" (if #hasC "" " (no ROM yet)")))
+                (default (if #hasC 2 (if (and #hasE (not #hasP)) 1 0)))))
+        (set #opt
+            (askoptions
+                (prompt "Options")
+                (help "Second disk drive: drive 2 is fitted.\n\n"
+                      "Drive lights: a small light below the picture while a "
+                      "drive turns.\n\n"
+                      "Sound: the Apple's speaker.\n\n"
+                      "Monochrome: double hi-res as 560 black and white pixels. "
+                      "Best for Mouse Desk, GEOS and Publish It!, not for colour "
+                      "games.\n\n"
+                      "Capitals only: for programs that do not know lower case.\n\n"
+                      "All of these can be changed in A2's settings window "
+                      "(Right-Amiga+P).")
+                (choices "Second disk drive" "Drive lights" "Sound"
+                         "Monochrome" "Capitals only")
+                (default 7)))
+        (set #vname "Machine"     #vval #mach)                        (P_VAR)
+        (set #vname "TwoDrives"   #vval (if (IN #opt 0) 1 0))         (P_VAR)
+        (set #vname "DriveLights" #vval (if (IN #opt 1) 1 0))         (P_VAR)
+        (set #vname "Sound"       #vval (if (IN #opt 2) 1 0))         (P_VAR)
+        (set #vname "Monochrome"  #vval (if (IN #opt 3) 1 0))         (P_VAR)
+        (set #vname "UpperCase"   #vval (if (IN #opt 4) 1 0))         (P_VAR)
+    ))
+(complete 100)
+
+(message "A2 " #version " is " (if #update "updated" "installed") " in\n" #target "\n\n"
+         (if (or #hasP #hasE #hasC) ""
+             "The Apple ROM images are still missing: A2 does not start without one. Copy them into the A2 drawer (the README has the names).\n\n")
+         "Put your disk images into the drawer Disks. Double-click A2, choose a "
+         "disk for drive 1 and click Start.\n\n"
+         "The Help key shows A2's keys; the README has the rest.")
+(exit (quiet))

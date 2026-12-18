@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.lha binary
+*.info binary
+*.rom binary
+*.dsk binary
