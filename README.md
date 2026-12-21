@@ -372,7 +372,7 @@ Things to know with the box ticked:
   formats on it.
 - Measured on real machines, as a share of a real Apple's speed:
 
-| Program | A500, 68030/40 | A2000, 68030/50 | A1200, 68030 | A4000, 68060 |
+| Program | A500, 68030/40 | A2000, 68030/50 | A1200, 68030/50 | A4000, 68060/50 |
 |---|---|---|---|---|
 | Lode Runner (][+) | 100% | 100% | 99% | 100% |
 | Thexder, demo (//e) | 38% | 68% | 74% | 100% |
