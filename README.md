@@ -372,12 +372,16 @@ Things to know with the box ticked:
   formats on it.
 - Measured on real machines, as a share of a real Apple's speed:
 
-| Program | A2000, 68030 | A1200, 68030 | A4000, 68060 |
-|---|---|---|---|
-| Lode Runner (][+) | 100% | 99% | 100% |
-| Thexder, demo (//e) | 68% | 74% | 100% |
-| Airheart, demo (//e) | 66% | 65% | 100% |
-| Mouse Desk, desktop (//e) | 37% | 32% | 100% |
+| Program | A500, 68030/40 | A2000, 68030/50 | A1200, 68030 | A4000, 68060 |
+|---|---|---|---|---|
+| Lode Runner (][+) | 100% | 100% | 99% | 100% |
+| Thexder, demo (//e) | 38% | 68% | 74% | 100% |
+| Airheart, demo (//e) | 21% | 66% | 65% | 100% |
+| Mouse Desk, desktop (//e) | 30% | 37% | 32% | 100% |
+
+- Memory speed counts as much as the processor. The A500 (GVP A530) has
+  fast RAM at less than half the A2000's speed and much slower chip RAM;
+  there even Karateka on the ][+ runs at about half speed (A2000: 92%).
 
 - Programs that switch //e memory banks or video pages all the time, or
   draw a lot in double hi-res, are the slow ones on a 68030.
